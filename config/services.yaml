@@ -1,0 +1,30 @@
+# This file is the entry point to configure your own services.
+# Files in the packages/ subdirectory configure your dependencies.
+
+parameters:
+    product_images_dir: '%kernel.project_dir%/public/uploads/products'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\Service\WikipediaGoogleService:
+        arguments:
+            $googleApiKey: '%env(string:GOOGLE_API_KEY)%'
+            $googleCx: '%env(string:GOOGLE_CX)%'
+
+    App\Service\HuggingFaceAIService:
+        arguments:
+            $hfToken: '%env(default:HUGGINGFACE_TOKEN:)%'
+
+    App\Service\OpenAIService:
+        arguments:
+            $apiKey: '%env(default:OPENAI_API_KEY:)%'
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/DependencyInjection/'
+            - '../src/Entity/'
+            - '../src/Kernel.php'

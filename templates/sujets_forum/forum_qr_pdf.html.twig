@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            font-family: DejaVu Sans, sans-serif;
+            font-size: 11px;
+            margin: 0;
+            padding: 20px;
+            background-color: #050712;
+            color: #f5f5f5;
+        }
+        .poster {
+            border: 2px solid #00d1ff;
+            border-radius: 8px;
+            padding: 18px;
+            background: #11131f;
+        }
+        .poster-header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .poster-title {
+            font-size: 22px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #00d1ff;
+            margin: 0 0 4px 0;
+        }
+        .poster-sub {
+            font-size: 10px;
+            color: #bbbbbb;
+        }
+        .meta-row {
+            margin-top: 10px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: #181b2a;
+            font-size: 10px;
+        }
+        .meta-label {
+            color: #8ea0ff;
+            font-weight: bold;
+        }
+        .badge-cat {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #252a40;
+            color: #ffd86b;
+            font-size: 9px;
+            margin-top: 2px;
+        }
+        .layout {
+            margin-top: 14px;
+        }
+        .col-left {
+            float: left;
+            width: 60%;
+        }
+        .col-right {
+            float: right;
+            width: 36%;
+        }
+        .description {
+            margin-top: 4px;
+            padding: 8px 10px;
+            background: #181b2a;
+            border-radius: 6px;
+            line-height: 1.5;
+            text-align: justify;
+        }
+        .description-title {
+            font-size: 11px;
+            color: #8ea0ff;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+        .gallery-title {
+            font-size: 10px;
+            color: #8ea0ff;
+            font-weight: bold;
+            margin-bottom: 4px;
+            text-align: center;
+        }
+        .images {
+            margin-top: 4px;
+        }
+        .images img {
+            display: inline-block;
+            width: 48%;
+            max-height: 90px;
+            margin: 2px 1%;
+            border-radius: 4px;
+            object-fit: cover;
+        }
+        .qr-section {
+            margin-top: 10px;
+            padding: 8px 6px;
+            text-align: center;
+            border-radius: 6px;
+            background: #181b2a;
+        }
+        .qr-section-title {
+            font-size: 10px;
+            font-weight: bold;
+            color: #8ea0ff;
+            margin-bottom: 4px;
+        }
+        .qr-section img {
+            max-width: 120px;
+            height: auto;
+        }
+        .clearfix {
+            clear: both;
+        }
+        .footer {
+            margin-top: 12px;
+            font-size: 8px;
+            color: #777;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="poster">
+        <div class="poster-header">
+            <div class="poster-title">{{ titre }}</div>
+            <div class="poster-sub">
+                Grand sujet du forum · {{ date_creation|date('d/m/Y H:i') }}
+            </div>
+        </div>
+
+        <div class="meta-row">
+            <div>
+                <span class="meta-label">Créé par :</span> {{ cree_par ?: '—' }}
+            </div>
+            <div style="margin-top:2px;">
+                <span class="meta-label">Catégorie :</span>
+                <span class="badge-cat">{{ categorie ?: 'Général' }}</span>
+            </div>
+        </div>
+
+        <div class="layout">
+            <div class="col-left">
+                <div class="description">
+                    <div class="description-title">Présentation (Wikipedia)</div>
+                    <div>
+                        {{ description_wikipedia }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-right">
+                {% if images|length > 0 %}
+                    <div class="gallery-title">Ambiance &amp; visuels</div>
+                    <div class="images">
+                        {% for img in images %}
+                            {% if loop.index <= 4 %}
+                                <img src="{{ img }}" alt="Image {{ loop.index }}">
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="qr-section">
+                    <div class="qr-section-title">Scannez pour ouvrir ce sujet</div>
+                    <img src="{{ qr_code_data_uri }}" alt="QR Code">
+                </div>
+            </div>
+
+            <div class="clearfix"></div>
+        </div>
+
+        <div class="footer">
+            Affiche générée automatiquement pour le forum · {{ "now"|date("d/m/Y H:i") }}
+        </div>
+    </div>
+</body>
+</html>

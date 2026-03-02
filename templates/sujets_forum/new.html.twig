@@ -1,0 +1,103 @@
+{% extends 'base_front.html.twig' %}
+
+{% block title %}Nouveau sujet{% endblock %}
+{% block banner_title %}Nouveau sujet{% endblock %}
+{% block banner_subtitle %}Créez une nouvelle discussion.{% endblock %}
+
+{% block body %}
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="about_us_text">
+                <h3 class="mb-4">Créer un sujet</h3>
+
+                {% if suggested_subject %}
+                    <div class="alert alert-info mb-4">
+                        <strong>🤖 Sujet suggéré par l'IA (Hugging Face) :</strong>
+                        <p class="mb-2 mt-2">{{ suggested_subject }}</p>
+                        <button type="button" class="btn btn-sm btn-primary" id="use-suggestion">
+                            Utiliser ce sujet
+                        </button>
+                    </div>
+                {% endif %}
+
+                <div class="mb-3 p-3 rounded bg-dark text-white" id="prediction-box" style="display:none;">
+                    <strong>📊 Prédiction IA :</strong> Ce sujet pourrait recevoir environ
+                    <span id="predicted-count">--</span> message(s).
+                </div>
+
+                {{ include('sujets_forum/_form.html.twig') }}
+
+                <div class="mt-2 d-flex flex-wrap gap-2">
+                    <button type="button" class="btn_2" id="ai-validate-btn">Valider avec l'IA</button>
+                    <button type="button" class="btn_1" id="ai-fill-btn">Remplir avec l'IA</button>
+                </div>
+
+                <a href="{{ path('app_sujets_forum_index') }}" class="btn_2 mt-3 d-block">Retour à la liste</a>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const titreInput = document.querySelector('#sujets_forum_titre');
+            const creeParInput = document.querySelector('#sujets_forum_cree_par');
+            const categorieSelect = document.querySelector('#sujets_forum_categorie');
+            const predictionBox = document.getElementById('prediction-box');
+            const predictedCount = document.getElementById('predicted-count');
+            const useSuggestion = document.getElementById('use-suggestion');
+            const validateBtn = document.getElementById('ai-validate-btn');
+            const fillBtn = document.getElementById('ai-fill-btn');
+
+            const suggestedTitle = {{ suggested_subject|default('')|json_encode|raw }};
+            const defaultCategory = {{ default_category|default('')|json_encode|raw }};
+
+            if (useSuggestion && titreInput) {
+                useSuggestion.addEventListener('click', function() {
+                    if (suggestedTitle) {
+                        titreInput.value = suggestedTitle;
+                    }
+                });
+            }
+
+            function fetchPrediction() {
+                const titre = titreInput ? titreInput.value.trim() : '';
+                const categorie = categorieSelect ? categorieSelect.value : '';
+                if (titre.length < 3 || !categorie) {
+                    predictionBox.style.display = 'none';
+                    return;
+                }
+                const url = '{{ path("app_sujets_forum_predict") }}?titre=' + encodeURIComponent(titre) + '&categorie=' + encodeURIComponent(categorie);
+                fetch(url)
+                    .then(r => r.json())
+                    .then(data => {
+                        predictedCount.textContent = data.predicted_messages ?? '--';
+                        predictionBox.style.display = 'block';
+                    })
+                    .catch(() => { predictionBox.style.display = 'none'; });
+            }
+
+            if (validateBtn) {
+                validateBtn.addEventListener('click', function () {
+                    fetchPrediction();
+                });
+            }
+
+            if (fillBtn) {
+                fillBtn.addEventListener('click', function () {
+                    if (titreInput && suggestedTitle) {
+                        titreInput.value = suggestedTitle;
+                    }
+                    if (creeParInput && !creeParInput.value.trim()) {
+                        creeParInput.value = 'IA';
+                    }
+                    if (categorieSelect && !categorieSelect.value && defaultCategory) {
+                        categorieSelect.value = defaultCategory;
+                    }
+                });
+            }
+        });
+    </script>
+{% endblock %}

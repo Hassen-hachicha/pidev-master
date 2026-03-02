@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Controller;
+
+use App\Entity\Product;
+use App\Form\ProductType;
+use App\Repository\ProductRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Annotation\Route;
+
+#[Route('/products')]
+class ProductController extends AbstractController
+{
+    #[Route('/', name: 'product_index', methods: ['GET'])]
+    public function index(Request $request, ProductRepository $productRepository): Response
+    {
+        $sort = $request->query->get('sort');
+        $dir  = $request->query->get('dir');
+
+        $allowedSort = ['price', 'orders'];
+
+        $sortFinal = in_array($sort, $allowedSort, true) ? $sort : 'default';
+        $dirFinal  = in_array(strtolower((string)$dir), ['asc', 'desc'], true) ? strtolower((string)$dir) : 'desc';
+
+        $productsWithCounts = $productRepository->findProductsWithOrdersCount(200, $sortFinal, $dirFinal);
+        $stockStats = $productRepository->getStockStats(5);
+        $categoryCounts = $productRepository->getCategoryCounts();
+
+        $total = 0;
+        foreach ($categoryCounts as $c) {
+            $total += (int)$c['productCount'];
+        }
+
+        $categoryChart = [];
+        foreach ($categoryCounts as $c) {
+            $count = (int)$c['productCount'];
+            $pct = ($total > 0) ? round(($count * 100) / $total, 1) : 0;
+            $categoryChart[] = [
+                'category' => $c['category'],
+                'productCount' => $count,
+                'percentage' => $pct,
+            ];
+        }
+
+        return $this->render('product/index.html.twig', [
+            'productsWithCounts' => $productsWithCounts,
+            'stockStats' => $stockStats,
+            'categoryCounts' => $categoryCounts,
+            'categoryChart' => $categoryChart,
+            'categoryTotal' => $total,
+            'sort' => $sortFinal,
+            'dir' => $dirFinal,
+            'hasSort' => ($sort !== null || $dir !== null),
+        ]);
+    }
+
+    #[Route('/new', name: 'product_new', methods: ['GET', 'POST'])]
+    public function new(Request $request, EntityManagerInterface $entityManager): Response
+    {
+        $product = new Product();
+        $form = $this->createForm(ProductType::class, $product);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+
+            /** @var UploadedFile|null $imageFile */
+            $imageFile = $form->get('imageFile')->getData();
+            $imageUrl  = trim((string) $product->getImage());
+
+            if (!$imageFile && $imageUrl === '') {
+                $this->addFlash('error', 'Please provide an image URL or upload an image.');
+                return $this->render('product/new.html.twig', [
+                    'product' => $product,
+                    'form' => $form->createView(),
+                ]);
+            }
+
+            if ($imageFile) {
+                $ext = strtolower((string) $imageFile->getClientOriginalExtension());
+                if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    $this->addFlash('error', 'Only JPG, JPEG, PNG, or WEBP images are allowed.');
+                    return $this->render('product/new.html.twig', [
+                        'product' => $product,
+                        'form' => $form->createView(),
+                    ]);
+                }
+
+                $newName = uniqid('p_', true) . '.' . $ext;
+                $imageFile->move($this->getParameter('product_images_dir'), $newName);
+                $product->setImage($newName); // store filename
+            }
+
+            $entityManager->persist($product);
+            $entityManager->flush();
+
+            return $this->redirectToRoute('product_index');
+        }
+
+        return $this->render('product/new.html.twig', [
+            'product' => $product,
+            'form' => $form->createView(),
+        ]);
+    }
+
+    #[Route('/{id}', name: 'product_show', methods: ['GET'])]
+    public function show(Product $product): Response
+    {
+        return $this->render('product/show.html.twig', [
+            'product' => $product,
+        ]);
+    }
+
+    #[Route('/{id}/edit', name: 'product_edit', methods: ['GET', 'POST'])]
+    public function edit(Request $request, Product $product, EntityManagerInterface $entityManager): Response
+    {
+        $form = $this->createForm(ProductType::class, $product);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+
+            /** @var UploadedFile|null $imageFile */
+            $imageFile = $form->get('imageFile')->getData();
+            $imageUrl  = trim((string) $product->getImage());
+
+            if (!$imageFile && $imageUrl === '') {
+                $this->addFlash('error', 'Please keep an image URL or upload a new image.');
+                return $this->render('product/edit.html.twig', [
+                    'product' => $product,
+                    'form' => $form->createView(),
+                ]);
+            }
+
+            if ($imageFile) {
+                $ext = strtolower((string) $imageFile->getClientOriginalExtension());
+                if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    $this->addFlash('error', 'Only JPG, JPEG, PNG, or WEBP images are allowed.');
+                    return $this->render('product/edit.html.twig', [
+                        'product' => $product,
+                        'form' => $form->createView(),
+                    ]);
+                }
+
+                $newName = uniqid('p_', true) . '.' . $ext;
+                $imageFile->move($this->getParameter('product_images_dir'), $newName);
+                $product->setImage($newName);
+            }
+
+            $entityManager->flush();
+            return $this->redirectToRoute('product_index');
+        }
+
+        return $this->render('product/edit.html.twig', [
+            'product' => $product,
+            'form' => $form->createView(),
+        ]);
+    }
+
+    #[Route('/{id}', name: 'product_delete', methods: ['POST'])]
+    public function delete(Request $request, Product $product, EntityManagerInterface $entityManager): Response
+    {
+        if ($this->isCsrfTokenValid('delete_product_' . $product->getId(), $request->request->get('_token'))) {
+            $entityManager->remove($product);
+            $entityManager->flush();
+        }
+
+        return $this->redirectToRoute('product_index');
+    }
+}
