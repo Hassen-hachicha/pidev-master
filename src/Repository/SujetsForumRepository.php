@@ -29,6 +29,7 @@ class SujetsForumRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('s')
             ->leftJoin('s.messagesForum', 'm')
+            ->addSelect('m')
             ->addSelect('s')
             ->groupBy('s.id');
 
